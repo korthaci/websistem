@@ -286,7 +286,8 @@ class dom_element {
 		if ($tag === 'i') {
 			return true;
 		}
-		return strpos($class, ' fa-') !== false
+		return strpos($class, 'ws-ikon ws-') !== false
+			|| strpos($class, ' fa-') !== false
 			|| strpos($class, ' fas ') !== false
 			|| strpos($class, ' far ') !== false
 			|| strpos($class, ' fab ') !== false
@@ -486,12 +487,15 @@ class dom_element {
 
 			$html .= "\t".'<'.$itemTag.$itemAttrs.'>';
 			$html .= '<a'.$aAttrs.' href="'.htmlspecialchars($md['href'] ?? '#').'" aria-expanded="false" aria-haspopup="true">';
-			$html .= $aChildOpen . htmlspecialchars(cc(
-				$md['adi'] ?? '',
-				$md['ceviri_tablo_no'] ?? ($md['tablo_no'] ?? 0),
-				$md['ceviri_tablo'] ?? ($md['tablo'] ?? 'menu'),
-				$md['ceviri_alan'] ?? 'adi'
-			)) . $aChildClose;
+			$hamAdi = $md['adi'] ?? '';
+			$ceviriTablo = $md['ceviri_tablo'] ?? ($md['tablo'] ?? 'menu');
+			$ceviriNo = $md['ceviri_tablo_no'] ?? ($md['tablo_no'] ?? 0);
+			$ceviriAlan = $md['ceviri_alan'] ?? 'adi';
+			$gorunenAdi = cc($hamAdi, $ceviriNo, $ceviriTablo, $ceviriAlan);
+			if ($ceviriTablo === 'menu' && $gorunenAdi === $hamAdi && function_exists('yc')) {
+				$gorunenAdi = yc($gorunenAdi);
+			}
+			$html .= $aChildOpen . htmlspecialchars($gorunenAdi) . $aChildClose;
 			if ($hasSubmenu) {
 				$html .= ($aSuffixHtml ? ' ' . $aSuffixHtml : '');
 			}

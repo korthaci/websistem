@@ -1260,10 +1260,13 @@ function html_modul($yazi) {
 	}
 	
 	$yazi_son = '';
-	$desen = '/\[(?:\[\]|[^\[\]])+\]/';    // [al:örnek_metin]
+	$desen = '/\[al:(?:[^\[\]\r\n]++|\[\])+\]/i';    // [al:örnek_metin]
 	$mtablo_no = 0;  // modul fonksiyon içinden alındığı için, burada oluşturulan mtablo_no, include olan dosya içinde kullanılıyor.
 	
 	$yazilar = preg_split($desen, $yazi);
+	if (!is_array($yazilar)) {
+		return $yazi;
+	}
 	preg_match_all($desen, $yazi, $modulicerik);
 	
 	$modul_stmt = $pdo->prepare("SELECT no FROM {$do_}moduller WHERE url = :url AND yayin = 1");
