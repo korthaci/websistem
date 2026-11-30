@@ -1,9 +1,10 @@
-<?php if (! defined('otoban')) exit;
+<?php if (! defined('otoban')) return;
 
-$tablo_		= isset($_POST['t']) ? z($_POST['t']) : false;
-$tablo_no_	= isset($_POST['tn']) ? substr(substr(z($_POST['tn']), 0, -32), 32) : 0;
+$tablo_ = isset($_POST['t']) ? z($_POST['t']) : '';
+$tn_ham = isset($_POST['tn']) ? z($_POST['tn']) : '';
+$tablo_no_ = (strlen($tn_ham) > 64) ? (int) substr(substr($tn_ham, 0, -32), 32) : 0;
 
-if ($tablo_ != false && $tablo_no_ > 0) {
+if (preg_match('/^[a-zA-Z0-9_]+$/', $tablo_) && $tablo_no_ > 0) {
 	$yorumlar_liste = [];
 	$sql = "SELECT no, uye_no, tablo, tablo_no, yorum_no, adi_soyadi, email_adresi, mesaj, tarih, ip
 			FROM {$do_}yorumlar
@@ -14,23 +15,23 @@ if ($tablo_ != false && $tablo_no_ > 0) {
 	$stmt->bindParam(':tablo_no', $tablo_no_, PDO::PARAM_INT);
 	$stmt->execute();
 	$yorumlar = $stmt->fetchAll(PDO::FETCH_OBJ);
-	
-	if ($yorumlar && count($yorumlar) > 0) {
-		foreach($yorumlar as $y_) {
-			$sql_uye = "SELECT no, fotograf, adi FROM {$do_}uyeler WHERE no = :uye_no";
-			$stmt_uye = $pdo->prepare($sql_uye);
-			$stmt_uye->bindParam(':uye_no', $y_->uye_no, PDO::PARAM_INT);
-			$stmt_uye->execute();
-			$uye_b = $stmt_uye->fetch(PDO::FETCH_OBJ);
-			$uye_foto = is_file($uye_b->fotograf) ? $uye_b->fotograf : IMG . '/fg1.jpg';
 
-			$y_->adi = $uye_b->adi;
+	if ($yorumlar && count($yorumlar) > 0) {
+		$sql_uye = "SELECT no, fotograf, adi FROM {$do_}uyeler WHERE no = :uye_no";
+		$stmt_uye = $pdo->prepare($sql_uye);
+
+		foreach ($yorumlar as $y_) {
+			$stmt_uye->execute([':uye_no' => (int) ($y_->uye_no ?? 0)]);
+			$uye_b = $stmt_uye->fetch(PDO::FETCH_OBJ);
+			$fotoHam = $uye_b ? ltrim((string) ($uye_b->fotograf ?? ''), '/') : '';
+			$uye_foto = ($fotoHam !== '' && is_file(ROOT . '/' . $fotoHam)) ? $uye_b->fotograf : IMG . '/fg1.jpg';
+
+			$y_->adi = hs(($uye_b && !empty($uye_b->adi)) ? $uye_b->adi : ($y_->adi_soyadi ?? ''));
 			$y_->tarih = tarih_dt($y_->tarih);
 			$y_->uye_foto = $uye_foto;
-			$y_->mesaj = nl2br($y_->mesaj);
+			$y_->mesaj = nl2br(hs(preg_replace('#<br\s*/?>#i', "\n", (string) ($y_->mesaj ?? ''))));
 
 			$yorumlar_liste[] = $y_;
-		
 		}
 
 		$modul_sablon_yaz = new sablon_yaz;
@@ -42,8 +43,6 @@ if ($tablo_ != false && $tablo_no_ > 0) {
 		];
 		echo $modul_sablon_yaz->render();
 	}
-} else {
-	echo '!';
 }
 
 ?>

@@ -52,30 +52,49 @@ if (!empty($yorumlar)) {
 	<th class="g_20_">'.yc("Sil").'</th></tr>
 	</thead><tbody>';
 
+	$tabloVarMi = [];
 	foreach ($yorumlar as $s) {
-		try {
-			$stmt_tablo = $pdo->prepare("SELECT adi FROM {$do}_{$s->tablo} WHERE no = :tablo_no");
-			$stmt_tablo->execute([':tablo_no' => $s->tablo_no]);
-			$tablo_b = $stmt_tablo->fetch(PDO::FETCH_OBJ);
-		} catch (PDOException $e) {
-			error_log('PDO error fetching related table name in yorumlar _liste: ' . $e->getMessage());
-			$tablo_b = false;
+		$tablo = (string) ($s->tablo ?? '');
+		$tablo_b = false;
+
+		if (preg_match('/^[a-zA-Z0-9_]+$/', $tablo)) {
+			if (!array_key_exists($tablo, $tabloVarMi)) {
+				try {
+					$stmt_t = $pdo->prepare("SHOW TABLES LIKE :tablo_adi");
+					$stmt_t->execute([':tablo_adi' => $do_ . $tablo]);
+					$tabloVarMi[$tablo] = (bool) $stmt_t->fetchColumn();
+				} catch (PDOException $e) {
+					$tabloVarMi[$tablo] = false;
+				}
+			}
+			if ($tabloVarMi[$tablo]) {
+				try {
+					$stmt_tablo = $pdo->prepare("SELECT adi FROM {$do_}{$tablo} WHERE no = :tablo_no");
+					$stmt_tablo->execute([':tablo_no' => (int) $s->tablo_no]);
+					$tablo_b = $stmt_tablo->fetch(PDO::FETCH_OBJ);
+				} catch (PDOException $e) {
+					error_log('PDO error fetching related table name in yorumlar _liste: ' . $e->getMessage());
+					$tablo_b = false;
+				}
+			}
 		}
-		if ($tablo_b) {
-			echo '
-			<tr>		
-			<td>'.$s->no.'</td>
-			<td class="yazi1">'.($tablo_b ? $tablo_b->adi : ''). '('.$s->tablo.')</td>
-			<td class="yazi1">'.$s->adi_soyadi.'</td>
-			<td class="yazi1">'.$s->email_adresi.'</td>
-			<td class="yazi1">'.$s->mesaj.'</td>
-			<td class="yazi1">'.tarih_dt($s->tarih).'</td>
-			<td><span class="db01 ok'.$s->yayin.'"  data-nta="'.sifrele($s->no.',,yorumlar,,yayin').'">'.$s->yayin.'</span></td>
-			<td><span class="sil" data-nt="'.sifrele($s->no.',,yorumlar').'" data-sil="0"> </span></td>
+
+		$kayitEtiketi = ($tablo_b && !empty($tablo_b->adi))
+			? hs($tablo_b->adi) . ' (' . hs($tablo) . ')'
+			: yc("Silinmiş kayıt") . ' (' . hs($tablo) . ' #' . (int) $s->tablo_no . ')';
+		$mesajTemiz = nl2br(hs(preg_replace('#<br\s*/?>#i', "\n", (string) ($s->mesaj ?? ''))));
+
+		echo '
+			<tr>
+			<td>' . (int) $s->no . '</td>
+			<td class="yazi1">' . $kayitEtiketi . '</td>
+			<td class="yazi1">' . hs($s->adi_soyadi ?? '') . '</td>
+			<td class="yazi1">' . hs($s->email_adresi ?? '') . '</td>
+			<td class="yazi1">' . $mesajTemiz . '</td>
+			<td class="yazi1">' . tarih_dt($s->tarih) . '</td>
+			<td><span class="db01 ok' . (int) $s->yayin . '" data-nta="' . sifrele((int) $s->no . ',,yorumlar,,yayin') . '">' . (int) $s->yayin . '</span></td>
+			<td><span class="sil" data-nt="' . sifrele((int) $s->no . ',,yorumlar') . '" data-sil="0"> </span></td>
 			</tr>';
-		} else {
-			echo '<tr><td colspan="8">'.$s->no.'</td></tr>';
-		}
 	}
 	echo '</tbody></table>';
 

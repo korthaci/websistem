@@ -52,16 +52,17 @@ if (!empty($yorumlar)) {
 	</thead>
 	<tbody>';
 
-	foreach ($yorumlar as $s) {	
+	foreach ($yorumlar as $s) {
+		$mesajTemiz = nl2br(hs(preg_replace('#<br\s*/?>#i', "\n", (string) ($s->mesaj ?? ''))));
 		echo '
 		<tr>
-		<td>'.$s->no.'</td>
-		<td class="yazi1">'.$s->adi_soyadi.'</td>
-		<td class="yazi1">'.$s->email_adresi.'</td>
-		<td class="yazi1">'.$s->mesaj.'</td>
-		<td class="yazi1">'.tarih_dt($s->tarih).'</td>
-		<td><span class="db01 ok'.$s->yayin.'" data-nta="'.sifrele($s->no.',,yorumlar,,yayin').'">'.$s->yayin.'</span></td>
-		<td><span class="sil" data-nt="'.sifrele($s->no.',,yorumlar').'" data-sil="0"> </span></td>
+		<td>' . (int) $s->no . '</td>
+		<td class="yazi1">' . hs($s->adi_soyadi ?? '') . '</td>
+		<td class="yazi1">' . hs($s->email_adresi ?? '') . '</td>
+		<td class="yazi1">' . $mesajTemiz . '</td>
+		<td class="yazi1">' . tarih_dt($s->tarih) . '</td>
+		<td><span class="db01 ok' . (int) $s->yayin . '" data-nta="' . sifrele((int) $s->no . ',,yorumlar,,yayin') . '">' . (int) $s->yayin . '</span></td>
+		<td><span class="sil" data-nt="' . sifrele((int) $s->no . ',,yorumlar') . '" data-sil="0"> </span></td>
 		</tr>';
 	}
 	echo '</tbody></table>';
