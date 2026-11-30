@@ -1188,16 +1188,29 @@ $(document).ready(function () {
 	});
 
 
-	document.querySelectorAll('select.chosen').forEach(el => {
-		if (typeof jQuery !== 'undefined' && typeof jQuery.fn.chosen === 'function') {
-			let ds = el.getAttribute('data-search') || 10;
-			jQuery(el).chosen({
-				disable_search_threshold: ds,
-				placeholder_text_multiple: 'Seçiniz',
-				placeholder_text_single: 'Seçiniz',
-				maxWidth: '100%'
-			});
-		}
+	function chosenBaslat(el) {
+		if (el.dataset.chosenInit === '1') return;
+		if (typeof jQuery === 'undefined' || typeof jQuery.fn.chosen !== 'function') return;
+		el.dataset.chosenInit = '1';
+		let ds = el.getAttribute('data-search') || 10;
+		jQuery(el).chosen({
+			disable_search_threshold: ds,
+			placeholder_text_multiple: 'Seçiniz',
+			placeholder_text_single: 'Seçiniz',
+			maxWidth: '100%'
+		});
+		el.classList.remove('chosen_delay');
+	}
+
+	document.querySelectorAll('select.chosen:not(.chosen_delay)').forEach(chosenBaslat);
+
+	['mouseover', 'touchstart', 'focusin'].forEach(function (ev) {
+		document.addEventListener(ev, function (e) {
+			const el = e.target.closest && e.target.closest('select.chosen_delay');
+			if (!el || el.dataset.chosenInit === '1') return;
+			chosenBaslat(el);
+			if (ev === 'focusin') jQuery(el).trigger('chosen:activate');
+		}, { passive: true });
 	});
 
 

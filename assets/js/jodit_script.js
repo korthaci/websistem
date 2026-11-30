@@ -84,6 +84,12 @@ $(document).ready(function () {
 			},
 
 			events: {
+				beforeSetNativeEditorValue: function (data) {
+					data.value = data.value.replace(/<(\/?)form(?=[\s>\/])/gi, '<$1x-form');
+				},
+				afterGetValueFromEditor: function (data) {
+					data.value = data.value.replace(/<(\/?)x-form(?=[\s>\/])/gi, '<$1form');
+				},
 				afterInit: function (editor) {
 					window.unsavedChanges = false;
 

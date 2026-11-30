@@ -10,6 +10,14 @@ class phpmailer_mail {
     private bool $local_test = false;
     public bool $gonderildi;
     public string $bcc_mail = '';
+    private array $ek_dosyalar = [];
+    private int $max_ek_dosya_boyut = 10485760;
+
+    private const YASAKLI_EK_UZANTILAR = [
+        'php', 'phtml', 'phar', 'php3', 'php4', 'php5', 'php7', 'php8', 'pht',
+        'exe', 'bat', 'cmd', 'com', 'scr', 'sh', 'bash', 'vbs', 'js', 'jse',
+        'msi', 'dll', 'htaccess', 'htpasswd', 'ini', 'env',
+    ];
 
     public function __construct(array $smtp_dizi, int $smtp_debug = 0) {
         $this->smtp_dizi = $smtp_dizi;
@@ -26,6 +34,66 @@ class phpmailer_mail {
     }
 
     
+    public function ek_dosya(string $dosya_yolu, string $gorunen_ad = ''): bool {
+        $dosya_yolu = trim($dosya_yolu);
+        if ($dosya_yolu === '') {
+            return false;
+        }
+
+        $realPath = realpath($dosya_yolu);
+        if ($realPath === false || !is_file($realPath) || !is_readable($realPath)) {
+            error_log('Mail ek dosyası bulunamadı veya okunamıyor: ' . $dosya_yolu);
+            return false;
+        }
+
+        $boyut = filesize($realPath);
+        if ($boyut === false || $boyut <= 0 || $boyut > $this->max_ek_dosya_boyut) {
+            error_log('Mail ek dosyası boyutu geçersiz veya limiti aşıyor: ' . $realPath);
+            return false;
+        }
+
+        $gercekUzanti = strtolower((string) pathinfo($realPath, PATHINFO_EXTENSION));
+        if ($gercekUzanti !== '' && in_array($gercekUzanti, self::YASAKLI_EK_UZANTILAR, true)) {
+            error_log('Yasaklı mail ek dosyası uzantısı engellendi: ' . $gercekUzanti);
+            return false;
+        }
+
+        $hamAd = $gorunen_ad !== '' ? $gorunen_ad : basename($realPath);
+        $hamUzanti = strtolower((string) pathinfo($hamAd, PATHINFO_EXTENSION));
+        if ($hamUzanti !== '' && in_array($hamUzanti, self::YASAKLI_EK_UZANTILAR, true)) {
+            error_log('Yasaklı mail ek dosyası görünen uzantısı engellendi: ' . $hamUzanti);
+            return false;
+        }
+
+        $temizAd = basename(str_replace('\\', '/', $hamAd));
+        $temizAd = preg_replace('/[\x00-\x1F\x7F\/\\\\]+/', '_', $temizAd) ?? '';
+        $temizAd = trim($temizAd, " .\t");
+        if ($temizAd === '') {
+            $temizAd = basename($realPath);
+        }
+
+        $temizUzanti = strtolower((string) pathinfo($temizAd, PATHINFO_EXTENSION));
+        if ($temizUzanti !== '' && in_array($temizUzanti, self::YASAKLI_EK_UZANTILAR, true)) {
+            error_log('Yasaklı mail ek dosyası uzantısı engellendi: ' . $temizUzanti);
+            return false;
+        }
+
+        $this->ek_dosyalar[] = [
+            'path' => $realPath,
+            'name' => $temizAd,
+        ];
+
+        return true;
+    }
+
+    public function ek_dosya_temizle(): void {
+        $this->ek_dosyalar = [];
+    }
+
+    public function ek_dosyalar_getir(): array {
+        return $this->ek_dosyalar;
+    }
+
     public function gonder(
         $to = null,
         string $subject = '',
@@ -33,28 +101,41 @@ class phpmailer_mail {
         string $reply = '',
         string $bcc = 'bcc',
         string $textMessage = '',
-        string $gonderen_adi = ''
+        string $gonderen_adi = '',
+        array $ek_dosyalar = []
     ): bool {
+        try {
+            foreach ($ek_dosyalar as $ek) {
+                if (is_string($ek)) {
+                    $this->ek_dosya($ek);
+                } elseif (is_array($ek)) {
+                    $this->ek_dosya((string) ($ek['path'] ?? ''), (string) ($ek['name'] ?? ''));
+                }
+            }
 
-        if ($this->local_test) {
-            $this->gonderildi = true;
-            return true;
+            $aktif_ekler = $this->ek_dosyalar;
+
+            if ($this->local_test) {
+                $this->gonderildi = true;
+                return true;
+            }
+
+            $driver = $this->smtp_dizi['driver'] ?? '';
+            $method = $this->smtp_dizi['method'] ?? 'smtp';
+
+            if ($driver === 'symfony' && class_exists('Symfony\Component\Mailer\Transport')) {
+                return $this->symfony_ile_gonder($to, $subject, $body, $reply, $bcc, $textMessage, $method, $gonderen_adi, $aktif_ekler);
+            }
+
+            if ($this->phpmailer_ile_gonder($to, $subject, $body, $reply, $bcc, $textMessage, $gonderen_adi, $aktif_ekler)) {
+                return true;
+            } else {
+                process_log("Mail Gönderilemedi");
+                return false;
+            }
+        } finally {
+            $this->ek_dosya_temizle();
         }
-
-        $driver = $this->smtp_dizi['driver'] ?? '';
-        $method = $this->smtp_dizi['method'] ?? 'smtp';
-
-        if ($driver === 'symfony' && class_exists('Symfony\Component\Mailer\Transport')) {
-            return $this->symfony_ile_gonder($to, $subject, $body, $reply, $bcc, $textMessage, $method, $gonderen_adi);
-        }
-
-        if ($this->phpmailer_ile_gonder($to, $subject, $body, $reply, $bcc, $textMessage, $gonderen_adi)) {
-            return true;
-        } else {
-            process_log("Mail Gönderilemedi");
-            return false;
-        }
-        
     }
 
     private function phpmailer_ile_gonder(
@@ -64,7 +145,8 @@ class phpmailer_mail {
         string $reply = '',
         string $bcc = 'bcc',
         string $textMessage = '',
-        string $gonderen_adi = ''
+        string $gonderen_adi = '',
+        array $ek_dosyalar = []
     ): bool {
         $this->gonderildi = false;
         $mail = new PHPMailer(true);
@@ -122,6 +204,14 @@ class phpmailer_mail {
             $mail->Body = $body;
             $mail->AltBody = $textMessage ?: strip_tags($body);
 
+            foreach ($ek_dosyalar as $ek) {
+                $ekYol = (string) ($ek['path'] ?? '');
+                $ekAd = (string) ($ek['name'] ?? '');
+                if ($ekYol !== '' && is_file($ekYol) && is_readable($ekYol)) {
+                    $mail->addAttachment($ekYol, $ekAd);
+                }
+            }
+
             return $this->gonderildi = $mail->send();
         } catch (Exception $e) {
             error_log("Email gönderilemedi: {$mail->ErrorInfo}");
@@ -138,12 +228,13 @@ class phpmailer_mail {
         string $bcc = 'bcc',
         string $textMessage = '',
         string $method = 'smtp',
-        string $gonderen_adi = ''
+        string $gonderen_adi = '',
+        array $ek_dosyalar = []
     ): bool {
         $this->gonderildi = false;
 
         if (!class_exists('Symfony\Component\Mailer\Transport')) {
-            return $this->phpmailer_ile_gonder($to, $subject, $body, $reply, $bcc, $textMessage, $gonderen_adi);
+            return $this->phpmailer_ile_gonder($to, $subject, $body, $reply, $bcc, $textMessage, $gonderen_adi, $ek_dosyalar);
         }
 
         $serverConfig = $this->smtp_dizi[$this->server];
@@ -188,6 +279,14 @@ class phpmailer_mail {
 
             if ($this->bcc_mail && $bcc === 'bcc') {
                 $email->bcc($this->bcc_mail);
+            }
+
+            foreach ($ek_dosyalar as $ek) {
+                $ekYol = (string) ($ek['path'] ?? '');
+                $ekAd = (string) ($ek['name'] ?? '');
+                if ($ekYol !== '' && is_file($ekYol) && is_readable($ekYol)) {
+                    $email->attachFromPath($ekYol, $ekAd !== '' ? $ekAd : null);
+                }
             }
 
             $mailer->send($email);

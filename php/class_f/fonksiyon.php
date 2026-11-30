@@ -679,6 +679,9 @@ function getpostd(array $get_post, array $external_vars = []): array {
 		};
 		$value = isset($source_data[$key]) ? $source_data[$key] : null;
 		foreach ($funcs as $fn) {
+			if ($value === null) {
+				break;
+			}
 			if (is_callable($fn)) {
 				$value = $fn($value);
 			}
@@ -1053,24 +1056,31 @@ function tarayiciDili(string $varsayilan = 'tr'): string {
 }
 
 
-function xss_sil($input) {
+function xss_sil($input, $ek_yasak = []) {
 	if ($input === null || $input === '') return '';
-	
+
+	$yasak = ['script', 'iframe', 'object', 'embed', 'applet', 'meta', 'link', 'style', 'base'];
+	foreach ((array)$ek_yasak as $tag) {
+		$tag = trim($tag);
+		if ($tag !== '') $yasak[] = preg_quote($tag, '/');
+	}
+	$liste = implode('|', $yasak);
+
 	$input = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', '', $input);
-	$input = preg_replace('/<(script|iframe|object|embed|applet|meta|link|style|base|form)[^>]*>.*?<\/\1>/is', '', $input);
-	$input = preg_replace('/<(script|iframe|object|embed|applet|meta|link|style|base|form)[^>]*>/is', '', $input);
-	
+	$input = preg_replace('/<(' . $liste . ')\b[^>]*>.*?<\/\1\s*>/is', '', $input);
+	$input = preg_replace('/<\/?(' . $liste . ')\b[^>]*>/is', '', $input);
+
 	$input = preg_replace('/\son[a-z0-9-]*\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)/i', ' ', $input);
 	$input = preg_replace('/(javascript|vbscript|expression|behavior)\s*:/i', 'blocked:', $input);
-	
-	$input = preg_replace_callback('/style\s*=\s*([\'"])(.*?)\1/i', function($m) {
+
+	$input = preg_replace_callback('/style\s*=\s*([\'"])(.*?)\1/i', function ($m) {
 		$style = $m[2];
 		$style = preg_replace('/(expression|javascript|behavior|vbscript)\b/i', 'blocked', $style);
 		return 'style="' . $style . '"';
 	}, $input);
-	
+
 	$input = preg_replace('/data\s*:[^;>\s]+;base64[,]/i', 'data-blocked,', $input);
-	
+
 	return $input;
 }
 
