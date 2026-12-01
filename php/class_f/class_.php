@@ -319,25 +319,25 @@ class sablon_yaz {
 	
 		if (!empty($this->vars) && isset($this->vars['__if'])) {
 			foreach ($this->vars['__if'] as $sablon_key => $key_degisken) {
-				$regex_d = '/{{__if\s*%(' . preg_quote($sablon_key) . ')%\s*((?:(?!__endif}}).)+)__endif ?}}/si';
-				
-				if (preg_match($regex_d, $icerik_yaz, $matches)) {
-					$icerik_yaz = preg_replace_callback($regex_d, function ($matches) use ($key_degisken) {
-						$yazi_1_true = trim($matches[2]);
-						$yazi_0_false = '';
-	
-						if (strpos($yazi_1_true, '||') !== false) {
-							list($yazi_1_true, $yazi_0_false) = array_map('trim', explode("||", $yazi_1_true, 2));
-						}
-	
-						return $key_degisken ? $yazi_1_true : $yazi_0_false;
-					}, $icerik_yaz);
+				$regex_d = '/{{__if\s*%(' . preg_quote($sablon_key, '/') . ')%\s*(.*?)__endif ?}}/si';
+				$sonuc = preg_replace_callback($regex_d, function ($matches) use ($key_degisken) {
+					$yazi_1_true = trim($matches[2]);
+					$yazi_0_false = '';
+
+					if (strpos($yazi_1_true, '||') !== false) {
+						list($yazi_1_true, $yazi_0_false) = array_map('trim', explode("||", $yazi_1_true, 2));
+					}
+
+					return $key_degisken ? $yazi_1_true : $yazi_0_false;
+				}, $icerik_yaz);
+				if ($sonuc !== null) {
+					$icerik_yaz = $sonuc;
 				}
 			}
 		}
-		
-		$icerik_yaz = preg_replace('/{{__if\s*%([a-zA-Z0-9_]+)%.*?__endif ?}}/si', '', $icerik_yaz);
-		return $icerik_yaz;
+
+		$sonuc = preg_replace('/{{__if\s*%([a-zA-Z0-9_]+)%.*?__endif ?}}/si', '', $icerik_yaz);
+		return $sonuc !== null ? $sonuc : $icerik_yaz;
 	}
 	
 	// İç içe (nested) if desteği için ikinci seviye __if_2 metodu
@@ -349,25 +349,25 @@ class sablon_yaz {
 	
 		if (!empty($this->vars) && isset($this->vars['__if'])) {
 			foreach ($this->vars['__if'] as $sablon_key => $key_degisken) {
-				$regex_d = '/{{__if_2\s*%(' . preg_quote($sablon_key) . ')%\s*((?:(?!__endif_2}}).)+)__endif_2 ?}}/si';
-				
-				if (preg_match($regex_d, $icerik_yaz, $matches)) {
-					$icerik_yaz = preg_replace_callback($regex_d, function ($matches) use ($key_degisken) {
-						$yazi_1_true = trim($matches[2]);
-						$yazi_0_false = '';
-	
-						if (strpos($yazi_1_true, '||') !== false) {
-							list($yazi_1_true, $yazi_0_false) = array_map('trim', explode("||", $yazi_1_true, 2));
-						}
-	
-						return $key_degisken ? $yazi_1_true : $yazi_0_false;
-					}, $icerik_yaz);
+				$regex_d = '/{{__if_2\s*%(' . preg_quote($sablon_key, '/') . ')%\s*(.*?)__endif_2 ?}}/si';
+				$sonuc = preg_replace_callback($regex_d, function ($matches) use ($key_degisken) {
+					$yazi_1_true = trim($matches[2]);
+					$yazi_0_false = '';
+
+					if (strpos($yazi_1_true, '||') !== false) {
+						list($yazi_1_true, $yazi_0_false) = array_map('trim', explode("||", $yazi_1_true, 2));
+					}
+
+					return $key_degisken ? $yazi_1_true : $yazi_0_false;
+				}, $icerik_yaz);
+				if ($sonuc !== null) {
+					$icerik_yaz = $sonuc;
 				}
 			}
 		}
 		
-		$icerik_yaz = preg_replace('/{{__if_2\s*%([a-zA-Z0-9_]+)%.*?__endif_2 ?}}/si', '', $icerik_yaz);
-		return $icerik_yaz;
+		$sonuc = preg_replace('/{{__if_2\s*%([a-zA-Z0-9_]+)%.*?__endif_2 ?}}/si', '', $icerik_yaz);
+		return $sonuc !== null ? $sonuc : $icerik_yaz;
 	}
 	
 	public function render_foreach() {
@@ -426,20 +426,18 @@ class sablon_yaz {
 	}
 	
 	private function render_foreach_if($icerik) {
-		$regex_d_e3 = '/\[\[__if\s*%([^%]+)%((?:(?!__endif\]\]).)+)__endif\]\]/si';
-		if (preg_match($regex_d_e3, $icerik, $matches_e3)) {
-			return preg_replace_callback($regex_d_e3, function ($matches_e3) {
-				$yazi_1_true = trim($matches_e3[2]);
-				$yazi_0_false = '';
-				if (strpos($yazi_1_true, '||') !== false) {
-					$yazi_dizi = explode("||", $yazi_1_true);
-					$yazi_1_true = $yazi_dizi[0];
-					$yazi_0_false = $yazi_dizi[1];
-				}
-				return !empty($matches_e3[1]) && (int)$matches_e3[1] === 1 ? $yazi_1_true : $yazi_0_false;
-			}, $icerik);
-		}
-		return $icerik;
+		$regex_d_e3 = '/\[\[__if\s*%([^%]+)%(.*?)__endif\]\]/si';
+		$sonuc = preg_replace_callback($regex_d_e3, function ($matches_e3) {
+			$yazi_1_true = trim($matches_e3[2]);
+			$yazi_0_false = '';
+			if (strpos($yazi_1_true, '||') !== false) {
+				$yazi_dizi = explode("||", $yazi_1_true);
+				$yazi_1_true = $yazi_dizi[0];
+				$yazi_0_false = $yazi_dizi[1];
+			}
+			return !empty($matches_e3[1]) && (int)$matches_e3[1] === 1 ? $yazi_1_true : $yazi_0_false;
+		}, $icerik);
+		return $sonuc !== null ? $sonuc : $icerik;
 	}
 
 	/**
