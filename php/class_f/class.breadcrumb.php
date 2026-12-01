@@ -39,7 +39,7 @@ class Breadcrumb {
 			case 'bilesen':
 
 				$bilesen = (string)($routeParams['bilesen'] ?? '');
-				$dosya = BILESEN_DIR . '/' . $bilesen . '/php/breadcrumb.php';
+				$dosya = BILESEN_DIR . '/' . $bilesen . '/php/classf/breadcrumb.php';
 
 				if ($bilesen && is_file($dosya)) {
 
