@@ -5,7 +5,7 @@ if (!syetki([2])) {
 }
 
 try {
-	$sql = "SELECT url, adi FROM {$do_}bilesen WHERE yayin=1 AND no=:no";
+	$sql = "SELECT url, adi, ayarlar FROM {$do_}bilesen WHERE yayin=1 AND no=:no";
 	$stmt = $pdo->prepare($sql);
 	$stmt->bindParam(':no', $n, PDO::PARAM_INT);
 	$stmt->execute();
@@ -15,16 +15,31 @@ try {
 	$db_bilesen = false;
 }
 
-$json_dosya = BILESEN_DIR . '/' . $db_bilesen->url . '/config.json';
-
 if ($db_bilesen) {
+	$json_dosya = BILESEN_DIR . '/' . $db_bilesen->url . '/config.json';
 	if (file_exists($json_dosya)) {
 		$json_data = file_get_contents($json_dosya);
 		$json_decode = json_decode($json_data, true);
 		if ($json_decode !== null && json_last_error() === JSON_ERROR_NONE) {
+			$db_ayar_var = ($db_bilesen->ayarlar !== null && trim((string) $db_bilesen->ayarlar) !== '');
+			if ($db_ayar_var) {
+				$db_ayar = json_decode((string) $db_bilesen->ayarlar, true);
+				if (is_array($db_ayar) && json_last_error() === JSON_ERROR_NONE) {
+					foreach ($db_ayar as $k => $v) {
+						if (isset($json_decode[$k]) && is_array($json_decode[$k])) {
+							$json_decode[$k]['deger'] = (string) $v;
+						}
+					}
+				}
+			}
+
 			if (isset($_POST['kaydet'])) {
 				$degisiklik_var = false;
+				$kaydedilecek = [];
 				foreach ($json_decode as $key => $value) {
+					if (!is_array($value)) {
+						continue;
+					}
 					if (set_dolu('_hash_'.$key, 'p') && empty($_POST[$key])) {
 						$_POST[$key] = sifre_ac($_POST['_hash_'.$key]);
 						unset($_POST['_hash_'.$key]);
@@ -33,14 +48,20 @@ if ($db_bilesen) {
 						if ($_POST[$key]==='sil'){
 							$_POST[$key] = '';
 						}
-						if ($json_decode[$key]['deger'] != z($_POST[$key])) {
-							$json_decode[$key]['deger'] = z($_POST[$key]);
+						$yeniDeger = z($_POST[$key]);
+						if (($json_decode[$key]['deger'] ?? '') != $yeniDeger) {
+							$json_decode[$key]['deger'] = $yeniDeger;
 							$degisiklik_var = true;
 						}
 					}
+					$kaydedilecek[$key] = (string) ($json_decode[$key]['deger'] ?? '');
 				}
-				$yeni_json = json_encode($json_decode, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
-				echo ($degisiklik_var && file_put_contents($json_dosya, $yeni_json)) ? yc("Değişiklik kaydedildi") : yc("Değişiklik yapılmadı");
+				if (($degisiklik_var || !$db_ayar_var) && $bo_->kaydet($db_bilesen->url, $kaydedilecek)) {
+					$db_ayar_var = true;
+					echo yc("Değişiklik kaydedildi");
+				} else {
+					echo yc("Değişiklik yapılmadı");
+				}
 			}
 			echo '<form action="" method="POST" autocomplete="off">';
 			echo '<table class="yazi1"><thead><tr><td>·Özellik·</td><td class="g_350_">'.yc("Değer").'·</td><td><input class="f_r uis-me-1 uis-btn uis-btn-sm uis-btn-warning" type="submit" name="kaydet" value="'.yc("Kaydet").'"/></td></tr></thead><tbody>';

@@ -1974,24 +1974,47 @@ class yc_kelime_tanimla
 
 class bilesen_json_ayarlar {
 	public $options;
+	private PDO $pdo;
+	private string $do_;
 
 	public function __construct(PDO $pdo, $do_) {
+		$this->pdo = $pdo;
+		$this->do_ = (string) $do_;
 		$this->options = new stdClass();
-		
+
 		try {
-			$stmt = $pdo->prepare("SELECT no, url FROM {$do_}bilesen WHERE yayin = 1");
+			$stmt = $pdo->prepare("SELECT no, url, ayarlar FROM {$this->do_}bilesen WHERE yayin = 1");
 			$stmt->execute();
 			$db_bilesen = $stmt->fetchAll(PDO::FETCH_OBJ);
-			
+
 			if (!empty($db_bilesen)) {
 				foreach ($db_bilesen as $b) {
 					$json_dosya = BILESEN_DIR . '/' . $b->url . '/config.json';
+					$json_decode = [];
 					if (is_file($json_dosya)) {
 						$json_data = file_get_contents($json_dosya);
-						$json_decode = json_decode($json_data, true);
-						if ($json_decode !== null && json_last_error() === JSON_ERROR_NONE) {
-							$this->options->{$b->url} = (object) $json_decode;
+						$decoded = json_decode((string) $json_data, true);
+						if (is_array($decoded) && json_last_error() === JSON_ERROR_NONE) {
+							$json_decode = $decoded;
 						}
+					}
+
+					// DB ayarlar kolonu NULL/boş değilse değerleri config.json şeması üzerine uygula
+					if ($b->ayarlar !== null && trim((string) $b->ayarlar) !== '') {
+						$db_ayar = json_decode((string) $b->ayarlar, true);
+						if (is_array($db_ayar) && json_last_error() === JSON_ERROR_NONE) {
+							foreach ($db_ayar as $k => $v) {
+								if (isset($json_decode[$k]) && is_array($json_decode[$k])) {
+									$json_decode[$k]['deger'] = (string) $v;
+								} elseif (is_scalar($v) || $v === null) {
+									$json_decode[$k] = ['deger' => (string) ($v ?? '')];
+								}
+							}
+						}
+					}
+
+					if (!empty($json_decode)) {
+						$this->options->{$b->url} = (object) $json_decode;
 					}
 				}
 			}
@@ -1999,12 +2022,71 @@ class bilesen_json_ayarlar {
 			error_log("bilesen_json_ayarlar hatası: " . $e->getMessage());
 		}
 	}
-	
+
 	public function d($url, $d) {
 		if (isset($this->options->{$url}->{$d}['deger'])) {
 			return $this->options->{$url}->{$d}['deger'];
 		}
 		return null;
+	}
+
+	public function tumu(string $url): array {
+		if (!isset($this->options->{$url})) {
+			return [];
+		}
+		return (array) $this->options->{$url};
+	}
+
+	public function kaydet(string $url, array $yeniDegerler): bool {
+		try {
+			$mevcut = [];
+			foreach ($this->tumu($url) as $k => $v) {
+				if (is_array($v) && array_key_exists('deger', $v)) {
+					$mevcut[$k] = (string) ($v['deger'] ?? '');
+				}
+			}
+
+			$stmtOku = $this->pdo->prepare("SELECT ayarlar FROM {$this->do_}bilesen WHERE url = :url LIMIT 1");
+			$stmtOku->execute([':url' => $url]);
+			$dbHam = $stmtOku->fetchColumn();
+			if ($dbHam !== false && $dbHam !== null && trim((string) $dbHam) !== '') {
+				$dbDizi = json_decode((string) $dbHam, true);
+				if (is_array($dbDizi) && json_last_error() === JSON_ERROR_NONE) {
+					$mevcut = array_merge($mevcut, $dbDizi);
+				}
+			}
+
+			foreach ($yeniDegerler as $k => $v) {
+				$mevcut[(string) $k] = (string) ($v ?? '');
+			}
+
+			$json = json_encode($mevcut, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
+			if ($json === false || json_last_error() !== JSON_ERROR_NONE) {
+				return false;
+			}
+
+			$stmt = $this->pdo->prepare("UPDATE {$this->do_}bilesen SET ayarlar = :ayarlar WHERE url = :url");
+			$ok = $stmt->execute([':ayarlar' => $json, ':url' => $url]);
+			if (!$ok) {
+				return false;
+			}
+
+			if (!isset($this->options->{$url})) {
+				$this->options->{$url} = new stdClass();
+			}
+			foreach ($mevcut as $k => $v) {
+				if (isset($this->options->{$url}->{$k}) && is_array($this->options->{$url}->{$k})) {
+					$this->options->{$url}->{$k}['deger'] = $v;
+				} else {
+					$this->options->{$url}->{$k} = ['deger' => $v];
+				}
+			}
+
+			return true;
+		} catch (PDOException $e) {
+			error_log("bilesen_json_ayarlar::kaydet hatası: " . $e->getMessage());
+			return false;
+		}
 	}
 }
 
