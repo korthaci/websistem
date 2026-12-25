@@ -16,22 +16,36 @@ if (n0_($u_no__)) {
 		echo $yeni_kayit->islem_mesaj();
 	}
 
-	// ms_no select'i için sekme listesini PDO'dan çek (arama formu oluşturulmadan önce).
+	// ms_no select'i için hiyerarşik sekme listesini PDO'dan çek (arama formu ve yeni sayfa formu için).
 	try {
-		$stmt_sekme_list = $pdo->query("SELECT no, adi FROM {$do_}sekme ORDER BY sira ASC, no DESC");
+		$stmt_sekme_list = $pdo->query("SELECT no, ust_s_no, adi FROM {$do_}sekme ORDER BY sira ASC, no DESC");
 		$sekme_options_raw = $stmt_sekme_list ? $stmt_sekme_list->fetchAll(PDO::FETCH_OBJ) : [];
 	} catch (PDOException $e) {
 		$sekme_options_raw = [];
 	}
-	$sekme_options = [];
+	$sekme_parent_map = [];
+	$sekme_tree_groups = [];
 	foreach ($sekme_options_raw as $sk) {
-		$sekme_options[(string) $sk->no] = $sk->adi;
+		$sekme_parent_map[(int)$sk->no] = $sk->adi;
+		$ust_key = (int)($sk->ust_s_no ?? 0);
+		$sekme_tree_groups[$ust_key][] = $sk;
 	}
+	$sekme_options = [];
+	$sekme_dfs = function ($parentId, $depth) use (&$sekme_dfs, &$sekme_options, $sekme_tree_groups, $sekme_parent_map) {
+		if (empty($sekme_tree_groups[$parentId])) return;
+		foreach ($sekme_tree_groups[$parentId] as $sk) {
+			$indent = str_repeat('— ', $depth);
+			$parentLabel = ($depth > 0 && isset($sekme_parent_map[$parentId])) ? ($sekme_parent_map[$parentId] . ' › ') : '';
+			$sekme_options[(string)$sk->no] = $indent . $parentLabel . $sk->adi;
+			$sekme_dfs((int)$sk->no, $depth + 1);
+		}
+	};
+	$sekme_dfs(0, 0);
 
 	$arama_form = new arama_formu([
 		'yazi_arama' => ['type' => 'text', 'placeholder' => yc("Kelime ile ara"), 'class' => 'i1', 'db_kolon' => 'adi'],
 		//'tarih' => ['type' => 'daterange', 'placeholder' => yc("Tarih Aralığı"), 'class' => 'i1', 'db_kolon' => 'tarih'],
-		'ms_no' => ['type' => 'select', 'placeholder' => yc("Bölüm").'-'.yc("Tümü"), 'options' => $sekme_options, 'db_kolon' => 'ms_no', 'class' => 'i1 g_180_ changesubmit'],
+		'ms_no' => ['type' => 'select', 'placeholder' => yc("Bölüm").'-'.yc("Tümü"), 'options' => $sekme_options, 'db_kolon' => 'ms_no', 'class' => 'i1 g_240_ select_c changesubmit'],
 		'yayin' => ['type' => 'select', 'placeholder' => yc("Yayın").'-'.yc("Tümü"), 'options' => ['1' => yc("Yayında"),'0' => yc("Yayında Değil")], 'class' => 'i1 g_130_ changesubmit'],
 	]);
 

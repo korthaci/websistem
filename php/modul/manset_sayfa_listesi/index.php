@@ -15,7 +15,7 @@ $manset_adi = 'Manşetler';
 if ($mansetler && count($mansetler) > 0) {
 	foreach ($mansetler as $m_) {
 		$resimbu = dosya_fe($m_->resim) ? $m_->resim : IMG.'/wqj.webp';
-		$link__ = href('index','sayfa='.$m_->url.'.'.$m_->no.'&d='.$d);
+		$link__ = $m_->url;
 
 		$m_->href = $link__;
 		$m_->resim = $resimbu;

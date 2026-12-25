@@ -230,7 +230,12 @@ class form_c {
 			$results = $sorgu_al_->fetchAll(PDO::FETCH_OBJ);
 
 			// Recursive mod aktifse, sonuçları ağaçtan düzleştirilmiş sıraya çevir
+			$recursive_parent_map = [];
 			if ($recursive_kolon !== null) {
+				$first_adi_col = strpos($select_adi, ",") !== false ? trim(explode(",", $select_adi)[0]) : $select_adi;
+				foreach ($results as $r_row) {
+					$recursive_parent_map[(string)$r_row->$value_column] = $r_row->{$first_adi_col} ?? '';
+				}
 				$results = $this->select_recursive_duzlestir($results, $value_column, $recursive_kolon, $recursive_root, $recursive_disable_no, $recursive_disable_mod);
 			}
 
@@ -241,11 +246,18 @@ class form_c {
 				$value_field = $value_column;
 
 				$girinti = '';
+				$parent_prefix = '';
 				$disabled_attr = '';
 				if ($recursive_kolon !== null) {
 					$seviye = $result->__recursive_seviye ?? 0;
 					$girinti = str_repeat($recursive_indent, $seviye);
 					$disabled_attr = !empty($result->__recursive_disabled) ? ' disabled="disabled"' : '';
+					if ($seviye > 0) {
+						$parent_id_key = (string)($result->{$recursive_kolon} ?? '');
+						if (isset($recursive_parent_map[$parent_id_key]) && $recursive_parent_map[$parent_id_key] !== '') {
+							$parent_prefix = c(mb_substr($recursive_parent_map[$parent_id_key], 0, 32, 'UTF-8')) . ' › ';
+						}
+					}
 				}
 
 				$sonuc .= '<option value="'.$result->$value_field.'"'.$disabled_attr;
@@ -257,7 +269,7 @@ class form_c {
 				}
 				$sonuc .= '>';
 
-				$sonuc .= $girinti;
+				$sonuc .= $girinti . $parent_prefix;
 
 				if (strpos($select_adi, ",") !== false) {
 					$select_adi_yazi = [];
@@ -267,9 +279,9 @@ class form_c {
 						$select_adi_yazi[] = c($result->{$s});
 					}
 					$select_adi_yazi = implode(" ", $select_adi_yazi);
-					$sonuc .= str_replace("_", " ", ucfirst(c(substr($select_adi_yazi, 0, 40))));
+					$sonuc .= str_replace("_", " ", ucfirst(c(mb_substr($select_adi_yazi, 0, 48, 'UTF-8'))));
 				} else {
-					$sonuc .= c(substr($result->{$select_adi}, 0, 40));
+					$sonuc .= c(mb_substr($result->{$select_adi}, 0, 48, 'UTF-8'));
 				}
 				$sonuc .= '</option>';
 			}			

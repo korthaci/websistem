@@ -66,11 +66,19 @@ if (isset($_POST['yenikayit']) && set_dolu('emailadresi','p') && set_dolu('sifre
 	}
 }
 
+if (!empty($giris_yapilamadi_yazi)) {
+	echo '<div class="dyok" data-iziToast-mesaj="' . htmlspecialchars($giris_yapilamadi_yazi, ENT_QUOTES, 'UTF-8') . '"></div>';
+}
+
 if (n0_($u_no__)) {
 
 	if (isset($_POST['gonder_uyegiris']) && syetki([2])) {
 		$location_uri = LOCAL . '/ui/dashboard';
+		if (ob_get_level()) {
+			ob_end_clean();
+		}
 		header("Location: $location_uri", true, 303);
+		exit();
 	}
 	
 	echo '

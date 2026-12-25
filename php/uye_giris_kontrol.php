@@ -53,7 +53,6 @@ if (isset($_POST['gonder_uyegiris'])) {
             $giris_yapilamadi_yazi = yc("Lütfen kullanıcı adı ve şifre girin.");
         }
     }
-    echo '<div class="dyok" data-iziToast-mesaj="'.$giris_yapilamadi_yazi.'"></div>';
 }
 
 $giris__        = (isset($_SESSION['giris_yapildi']) && $_SESSION['giris_yapildi'] === true);

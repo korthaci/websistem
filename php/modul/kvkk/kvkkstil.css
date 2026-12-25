@@ -1,17 +1,52 @@
 .kvkk_container {
 	position: fixed;
-	bottom: 0%;
-	background: #e4edee;
-	width: 44%;
-	min-width: 300px;
-	padding: 20px;
-	margin: 5px;
-	border: 1px solid #4db0bd;
-	border-radius: 3px;
-	z-index: 9999;
-	font-size: 14px;
-	color: #252424;
+	bottom: 16px;
+	left: 16px;
+	background: #ffffff;
+	width: min(440px, calc(100vw - 32px));
+	padding: 16px 46px 16px 18px;
+	margin: 0;
+	border: 1px solid rgba(17, 17, 17, 0.12);
+	border-left: 4px solid #292929;
+	border-radius: 6px;
+	box-shadow: 0 12px 32px rgba(0, 0, 0, 0.14);
+	z-index: 2147483000;
+	font-size: 13px;
+	line-height: 1.55;
+	color: #333333;
 }
-.kvkk_bilgi{
-	padding:2px;
+
+.kvkk_container .cerez_onayla {
+	position: absolute;
+	top: 10px;
+	right: 10px;
+	width: 26px;
+	height: 26px;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background: #292929;
+	color: #ffffff;
+	font-size: 13px;
+	font-weight: 700;
+	line-height: 26px;
+	text-align: center;
+	cursor: pointer;
+	transition: background-color 0.2s ease, transform 0.2s ease;
+}
+
+.kvkk_container .cerez_onayla:hover {
+	background: #111111;
+	transform: scale(1.06);
+}
+
+.kvkk_bilgi {
+	padding: 0;
+}
+
+.kvkk_bilgi a {
+	color: #111111;
+	font-weight: 700;
+	text-decoration: underline;
+	text-underline-offset: 2px;
 }

@@ -88,8 +88,9 @@ if ($sb_) {
 		'recursive_kolon' => 'ust_s_no', 'recursive_indent' => '— '],
 		[
 			'name' => 'ms_no', 
-			'class' => 'dbselect uis-select',//selectyaz
+			'class' => 'dbselect uis-select select_c',//selectyaz
 			'data-nta' => sifrele($sb_->no . ',,sayfa,,ms_no'),
+			'data-search-placeholder' => yc("Bölüm ara..."),
 			/*'data-tgetir' => 'sekme',
 			'data-ngetir' => $sb_->ms_no,*/
 		]

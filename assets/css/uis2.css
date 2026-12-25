@@ -449,6 +449,9 @@
     width: 100%;
     outline: none;
 }
+.uis-select.ss-content{
+    padding: 0;
+}
 
 .uis-input:focus,
 .uis-select:focus {
