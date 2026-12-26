@@ -1014,7 +1014,8 @@ class nested_select {
 			foreach ($urun_gruplari as $ug) {
 				if ($this->option) {
 					$selected = $ug->no == $sabit_selected_no ? ' selected="selected"' : '';
-					$yaz .= '<option value="'.$ug->no.'"'.$selected.' data-o-l="'.$level.'">'.str_repeat(' ​', $level * 4) . $ug->{$this->adi}.'</option>';
+					
+					$yaz .= '<option value="'.$ug->no.'"'.$selected.' data-o-l="'.$level.'">'.str_repeat(' ​', $level * 6) . $ug->{$this->adi}.'</option>';
 					//str_repeat(' ')->zwsc
 				} else {
 					$selected_class = $ug->no == $sabit_selected_no ? ' div_option_burada' : '';
@@ -1999,13 +2000,20 @@ class bilesen_json_ayarlar {
 						}
 					}
 
-					// DB ayarlar kolonu NULL/boş değilse değerleri config.json şeması üzerine uygula
+					// DB ayarlar kolonu NULL/boş değilse değerleri (ve varsa metadata'yı) config.json şeması üzerine uygula
 					if ($b->ayarlar !== null && trim((string) $b->ayarlar) !== '') {
 						$db_ayar = json_decode((string) $b->ayarlar, true);
 						if (is_array($db_ayar) && json_last_error() === JSON_ERROR_NONE) {
 							foreach ($db_ayar as $k => $v) {
-								if (isset($json_decode[$k]) && is_array($json_decode[$k])) {
-									$json_decode[$k]['deger'] = (string) $v;
+								if (is_array($v)) {
+									if (isset($json_decode[$k]) && is_array($json_decode[$k])) {
+										$json_decode[$k] = array_merge($json_decode[$k], $v);
+									} else {
+										$json_decode[$k] = $v;
+									}
+									$json_decode[$k]['deger'] = (string) ($json_decode[$k]['deger'] ?? '');
+								} elseif (isset($json_decode[$k]) && is_array($json_decode[$k])) {
+									$json_decode[$k]['deger'] = (string) ($v ?? '');
 								} elseif (is_scalar($v) || $v === null) {
 									$json_decode[$k] = ['deger' => (string) ($v ?? '')];
 								}
@@ -2057,7 +2065,14 @@ class bilesen_json_ayarlar {
 			}
 
 			foreach ($yeniDegerler as $k => $v) {
-				$mevcut[(string) $k] = (string) ($v ?? '');
+				$kStr = (string) $k;
+				if (isset($mevcut[$kStr]) && is_array($mevcut[$kStr])) {
+					$mevcut[$kStr]['deger'] = is_array($v) ? (string) ($v['deger'] ?? '') : (string) ($v ?? '');
+				} elseif (is_array($v)) {
+					$mevcut[$kStr] = $v;
+				} else {
+					$mevcut[$kStr] = (string) ($v ?? '');
+				}
 			}
 
 			$json = json_encode($mevcut, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
@@ -2075,10 +2090,14 @@ class bilesen_json_ayarlar {
 				$this->options->{$url} = new stdClass();
 			}
 			foreach ($mevcut as $k => $v) {
+				$degerStr = is_array($v) ? (string) ($v['deger'] ?? '') : (string) ($v ?? '');
 				if (isset($this->options->{$url}->{$k}) && is_array($this->options->{$url}->{$k})) {
-					$this->options->{$url}->{$k}['deger'] = $v;
+					if (is_array($v)) {
+						$this->options->{$url}->{$k} = array_merge($this->options->{$url}->{$k}, $v);
+					}
+					$this->options->{$url}->{$k}['deger'] = $degerStr;
 				} else {
-					$this->options->{$url}->{$k} = ['deger' => $v];
+					$this->options->{$url}->{$k} = is_array($v) ? $v : ['deger' => $degerStr];
 				}
 			}
 
@@ -2703,8 +2722,8 @@ class doviz_kur_yonetici {
 	 * @param int $ondalik Ondalık basamak sayısı (varsayılan: 2)
 	 * @return string Formatlanmış fiyat
 	 */
-	public function fiyat_pb_cevir(float|int|string $fiyat, string $pb_from, string $pb_to, int $ondalik = 2): string {
-		$fiyat = (float)$fiyat;
+	public function fiyat_pb_cevir(float|int|string|null $fiyat, string $pb_from, string $pb_to, int $ondalik = 2): string {
+		$fiyat = (float) ($fiyat ?? 0);
 
 		// Aynı para birimi kontrolü
 		if ($pb_from === $pb_to) {
